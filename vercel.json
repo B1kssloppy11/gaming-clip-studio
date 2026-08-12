@@ -4,9 +4,21 @@
     {
       "src": "index.html",
       "use": "@vercel/static"
+    },
+    {
+      "src": "the-hollow/index.html",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
+    {
+      "src": "/the-hollow",
+      "dest": "/the-hollow/index.html"
+    },
+    {
+      "src": "/the-hollow/(.*)",
+      "dest": "/the-hollow/$1"
+    },
     {
       "src": "/(.*)",
       "dest": "/index.html"

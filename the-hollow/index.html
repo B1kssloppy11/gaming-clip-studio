@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THE HOLLOW</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%2305060a'/%3E%3Cellipse cx='50' cy='48' rx='28' ry='36' fill='%23e9e2d2'/%3E%3Cellipse cx='38' cy='50' rx='5' ry='7' fill='%230a0a0c'/%3E%3Cellipse cx='62' cy='50' rx='5' ry='7' fill='%230a0a0c'/%3E%3C/svg%3E">
+
+<meta name="description" content="A psychological survival horror browser prototype. He only moves when you aren't looking.">
+<style>
+  :root{
+    --bg:#05060a; --panel:#0b0d14; --border:#232838; --text:#dfe3ee;
+    --muted:#7a8399; --accent:#8b1e2b; --accent2:#5a6ab8; --warn:#c94b4b;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{
+    width:100%;height:100%;background:var(--bg);color:var(--text);
+    font-family:'Courier New',Consolas,monospace;overflow:hidden;
+  }
+  #game-root{position:fixed;inset:0;}
+  canvas#c{display:block;width:100%;height:100%;}
+
+  .overlay{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at center, rgba(5,6,10,0.88) 0%, rgba(5,6,10,0.97) 100%);
+    z-index:50; padding:20px;
+  }
+  .hidden{display:none !important;}
+
+  .panel{
+    max-width:640px;width:100%;border:1px solid var(--border);background:rgba(11,13,20,0.9);
+    padding:36px 40px;box-shadow:0 0 60px rgba(0,0,0,0.6);
+  }
+  h1.title{
+    font-size:44px;letter-spacing:14px;text-align:center;color:var(--text);
+    text-shadow:0 0 24px rgba(139,30,43,0.55);margin-bottom:6px;font-weight:normal;
+  }
+  .subtitle{text-align:center;color:var(--muted);letter-spacing:4px;font-size:11px;margin-bottom:26px;text-transform:uppercase;}
+  .carved{
+    font-style:italic;color:#b7bccb;text-align:center;letter-spacing:2px;
+    border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+    padding:16px 0;margin:18px 0;font-size:15px;line-height:1.7;
+  }
+  .flavor{color:var(--muted);font-size:13px;line-height:1.8;margin-bottom:18px;}
+  .controls-list{font-size:12px;color:var(--muted);line-height:2;margin:18px 0;}
+  .controls-list b{color:var(--text);}
+  .btn{
+    display:block;width:100%;text-align:center;padding:14px;margin-top:10px;
+    background:transparent;border:1px solid var(--accent);color:#e8bfc4;
+    font-family:inherit;font-size:13px;letter-spacing:3px;text-transform:uppercase;
+    cursor:pointer;transition:.2s;
+  }
+  .btn:hover{background:var(--accent);color:#fff;box-shadow:0 0 22px rgba(139,30,43,0.45);}
+  .btn.secondary{border-color:var(--border);color:var(--muted);}
+  .btn.secondary:hover{background:var(--panel);color:var(--text);box-shadow:none;}
+  .fine{font-size:10px;color:#4a5165;text-align:center;margin-top:22px;letter-spacing:1px;line-height:1.6;}
+
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none;}
+  #hud.active{display:block;}
+  .crosshair{
+    position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;
+    border-radius:50%;background:rgba(255,255,255,0.55);
+  }
+  .hud-top-left{position:absolute;top:18px;left:18px;font-size:11px;color:var(--muted);letter-spacing:2px;}
+  .hud-top-left .fl{color:#cfd6e8;margin-top:6px;}
+  .hud-mem{position:absolute;top:18px;right:18px;font-size:11px;color:var(--muted);letter-spacing:2px;text-align:right;}
+  .hud-mem .n{color:#e8bfc4;font-size:16px;}
+  .vignette{position:absolute;inset:0;box-shadow:inset 0 0 160px 40px rgba(0,0,0,0.75);}
+  .toast{
+    position:absolute;bottom:60px;left:50%;transform:translateX(-50%);
+    font-size:13px;color:#dfe3ee;background:rgba(11,13,20,0.85);border:1px solid var(--border);
+    padding:10px 20px;letter-spacing:1px;opacity:0;transition:opacity .4s;
+  }
+  .toast.show{opacity:1;}
+
+  #lore-overlay .panel{max-width:560px;}
+  #lore-overlay .tag{font-size:10px;letter-spacing:3px;color:var(--accent2);text-transform:uppercase;margin-bottom:10px;}
+  #lore-overlay .body{font-size:14px;line-height:1.9;color:#d6dae6;white-space:pre-line;margin-bottom:20px;}
+
+  #ending-choice .panel{max-width:560px;text-align:center;}
+  #ending-choice .body{font-size:13px;color:var(--muted);line-height:1.8;margin-bottom:22px;}
+
+  #end-screen .panel{max-width:600px;}
+  #end-screen .ending-name{color:var(--accent2);letter-spacing:4px;font-size:12px;text-transform:uppercase;margin-bottom:14px;text-align:center;}
+  #end-screen .body{font-size:14px;line-height:2;color:#d6dae6;white-space:pre-line;margin-bottom:24px;}
+  .compendium{margin-top:20px;border-top:1px solid var(--border);padding-top:16px;}
+  .compendium h3{font-size:11px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:12px;}
+  .comp-item{font-size:12px;line-height:1.6;color:#5c6478;margin-bottom:10px;}
+  .comp-item.unlocked{color:#b7bccb;}
+  .comp-item .k{color:var(--muted);}
+  .comp-item.unlocked .k{color:#e8bfc4;}
+
+  #jumpscare{
+    position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center;
+  }
+  #jumpscare .mask{
+    width:220px;height:280px;border-radius:50% 50% 45% 45%;
+    background:radial-gradient(ellipse at 50% 35%, #efe9dd 0%, #cfc6b2 55%, #17151a 100%);
+    box-shadow:0 0 120px 40px rgba(139,30,43,0.5);
+    animation:jscale .55s ease-out;
+  }
+  #jumpscare .mask::before, #jumpscare .mask::after{
+    content:'';position:absolute;width:18px;height:26px;background:#0a0a0c;border-radius:50%;top:105px;
+  }
+  #jumpscare .mask::before{left:58px;} #jumpscare .mask::after{right:58px;}
+  @keyframes jscale{from{transform:scale(0.2);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+  #pause-menu .panel{max-width:380px;text-align:center;}
+
+  #lock-hint{
+    position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+    background:rgba(5,6,10,0.5);color:var(--muted);font-size:13px;letter-spacing:2px;cursor:pointer;
+  }
+  #lock-hint.active{display:flex;}
+</style>
+</head>
+<body>
+
+<div id="game-root">
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div class="crosshair"></div>
+    <div class="vignette"></div>
+    <div class="hud-top-left">BLACKWOOD, POP. 0<div class="fl" id="fl-status">FLASHLIGHT: OFF [F]</div></div>
+    <div class="hud-mem">MEMORIES RECOVERED<br><span class="n" id="mem-count">0</span> / 6</div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div id="lock-hint"><div>CLICK TO RESUME — LOOK AWAY AND HE MOVES</div></div>
+
+  <!-- Title -->
+  <div class="overlay" id="title-screen">
+    <div class="panel">
+      <h1 class="title">THE HOLLOW</h1>
+      <div class="subtitle">psychological survival horror &middot; browser prototype</div>
+      <div class="carved">"DON'T LET THEM KNOW YOU REMEMBER."</div>
+      <div class="flavor">You wake up alone in a house in Blackwood, a town abandoned nearly twenty years ago. No people. No power. No phones. Every house looks like someone was living there yesterday. Somewhere out in the fog, something noticed you wake up.</div>
+      <div class="controls-list">
+        <div><b>WASD</b> — move &nbsp; <b>MOUSE</b> — look &nbsp; <b>F</b> — flashlight &nbsp; <b>ESC</b> — pause</div>
+        <div>Walk near glowing lights to recover memories. Reach the gate once you remember enough.</div>
+        <div style="color:var(--accent2)">He only moves when you aren't looking at him.</div>
+      </div>
+      <button class="btn" id="start-btn">Enter Blackwood</button>
+      <div class="fine">Vertical-slice prototype — implements the Masked Man only.<br>The Nurse, the Hunter and the Little Girl are referenced in recovered lore but not yet playable.</div>
+    </div>
+  </div>
+
+  <!-- Lore popup -->
+  <div class="overlay hidden" id="lore-overlay">
+    <div class="panel">
+      <div class="tag" id="lore-tag">RECOVERED MEMORY</div>
+      <div class="body" id="lore-body"></div>
+      <button class="btn" id="lore-continue">Continue [space]</button>
+    </div>
+  </div>
+
+  <!-- Ending choice -->
+  <div class="overlay hidden" id="ending-choice">
+    <div class="panel">
+      <h1 class="title" style="font-size:26px;letter-spacing:8px;">THE GATE</h1>
+      <div class="body">The gate stands open. Everything you've remembered says you could leave right now. Something else says Blackwood isn't finished with you.</div>
+      <button class="btn" id="choice-leave">Leave Blackwood</button>
+      <button class="btn secondary" id="choice-stay">Stay</button>
+    </div>
+  </div>
+
+  <!-- Jumpscare -->
+  <div class="hidden" id="jumpscare"><div class="mask"></div></div>
+
+  <!-- Ending screen -->
+  <div class="overlay hidden" id="end-screen">
+    <div class="panel">
+      <div class="ending-name" id="end-name">ENDING</div>
+      <div class="body" id="end-body"></div>
+      <button class="btn" id="restart-btn">Return to Blackwood</button>
+      <div class="compendium">
+        <h3>Paths Through Blackwood</h3>
+        <div id="comp-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay hidden" id="pause-menu">
+    <div class="panel">
+      <h1 class="title" style="font-size:26px;letter-spacing:8px;">PAUSED</h1>
+      <button class="btn" id="resume-btn">Resume</button>
+      <button class="btn secondary" id="quit-btn">Quit to Title</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.min.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from './vendor/three/PointerLockControls.js';
+
+/* ---------- lore & endings content ---------- */
+const LORE = [
+  { tag:"AUDIO RECORDING — REEL 4", body:
+`[tape hiss] "...retention rate on subject group is unacceptable. They keep remembering the layout of the town even after the reset. Dr. Voss wants to try the Hollow Protocol directly on the fear response instead of the memory. If we can't erase what they know, we make them afraid to use it..." [click]` },
+  { tag:"PHOTOGRAPH, WATER-DAMAGED", body:
+`A group photo on the porch of the house you woke up in. Blackwood's whole population, smiling, arms around each other.\n\nYou are standing in the back row.\n\nYou don't remember this town. You don't remember this photo being taken. You recognize your own face.` },
+  { tag:"NEWSPAPER CLIPPING, 19 YEARS OLD", body:
+`BLACKWOOD GAZETTE — "TOWN EVACUATED OVERNIGHT, 214 RESIDENTS UNACCOUNTED FOR"\n\n"...state police found homes fully furnished, meals left on tables, cars still in driveways. No signs of struggle. A former psychiatric nurse from Blackwood Hollow Hospital remains missing and is not considered a suspect at this time..."` },
+  { tag:"HOSPITAL INTAKE FORM", body:
+`BLACKWOOD HOLLOW PSYCHIATRIC — PATIENT INTAKE\nNAME: [REDACTED]\nDIAGNOSIS: Severe dissociative fear response, recurrent.\nNOTE: Recommended for Hollow Protocol. Patient does not respond well to being observed directly. Recommend indirect monitoring only.\n\nSomeone has underlined "does not respond well to being observed" three times in red ink.` },
+  { tag:"CHILD'S CRAYON DRAWING", body:
+`Four tall figures in black crayon, unlabeled, standing in a row around the edge of the page.\n\nIn the middle, a small figure in yellow crayon, labeled in careful handwriting:\n\n"SHE KEEPS THEM HERE."\n\nUnderneath, in different handwriting, much shakier:\n"good. don't let her stop."` },
+  { tag:"A MEMORY, NOT A RECORDING", body:
+`You're standing in an observation room. Fluorescent light. A monitor in front of you shows a house, a street, fog.\n\nThe name on the monitor's patient tag is yours.\n\nYou realize, all at once and too late, that you have stood in this room before — on both sides of the glass.` },
+];
+
+const ENDING_TEXT = {
+  captured:{ name:"THE HOLLOW REPEATS",
+    body:`Cold light. A ceiling tile you don't recognize and also know completely.\n\nA doctor walks into the room. He looks at you the way you look at something you've seen many times before.\n\n"Good morning. We're ready to begin the experiment again."\n\nThe screen goes black. A door opens somewhere close.\n\nA little girl's voice, right next to your ear:\n"This time, don't remember."` },
+  escape:{ name:"THE ONE WHO LEFT",
+    body:`You step through the gate. Blackwood exhales behind you and goes quiet the way a held breath does when it's finally allowed to stop.\n\nYou don't remember the walk back to the road, or how long it took, or whether anyone was waiting for you.\n\nSomewhere behind you, faint and almost fond, something that sounds like your own voice says: "See you next time."` },
+  stay:{ name:"THE NEW KEEPER",
+    body:`You turn back toward the houses instead of through the gate.\n\nSomewhere close, a child laughs, delighted, like she knew you would.\n\nYou were never really leaving. You just needed to remember enough to choose it yourself.\n\nThe lights in the windows come on, one house at a time, waiting for the next person to wake up here.` },
+};
+const LOCKED_ENDINGS = [
+  { key:"save", label:"Save One of the Killers", blurb:"Free one of the four from Blackwood instead of escaping or staying." },
+  { key:"killall", label:"Kill Every Killer", blurb:"Turn hunter into hunted and end all four before the gate opens." },
+  { key:"destroy", label:"Destroy the Experiment", blurb:"Find and burn whatever is still running Blackwood from underneath." },
+  { key:"neverleft", label:"You Never Left", blurb:"Discover the entire town was inside the hospital the whole time." },
+];
+
+/* ---------- persistence ---------- */
+const SAVE_KEY = "hollow_endings_seen";
+function getSeenEndings(){ try{ return JSON.parse(localStorage.getItem(SAVE_KEY)) || []; }catch(e){ return []; } }
+function markEndingSeen(key){
+  const seen = getSeenEndings();
+  if (!seen.includes(key)){ seen.push(key); localStorage.setItem(SAVE_KEY, JSON.stringify(seen)); }
+}
+
+/* ---------- renderer / scene ---------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060a);
+scene.fog = new THREE.FogExp2(0x05060a, 0.03);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth/window.innerHeight, 0.1, 200);
+const EYE_HEIGHT = 1.65;
+camera.position.set(0, EYE_HEIGHT, 8);
+
+const controls = new PointerLockControls(camera, document.body);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* lighting */
+scene.add(new THREE.AmbientLight(0x5a6690, 2.0));
+const moon = new THREE.DirectionalLight(0x6d78a8, 0.7);
+moon.position.set(-20, 40, -10);
+scene.add(moon);
+
+const flashlight = new THREE.SpotLight(0xfff2d6, 0, 28, Math.PI/7, 0.4, 1.2);
+flashlight.position.set(0,0,0);
+camera.add(flashlight, flashlight.target);
+flashlight.target.position.set(0,0,-1);
+scene.add(camera);
+
+/* ground */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(400,400),
+  new THREE.MeshStandardMaterial({ color:0x171922, roughness:1, emissive:0x0a0b12, emissiveIntensity:0.5 })
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+/* ---------- town generation ---------- */
+const houseColliders = []; // {cx, cz, hw, hd}
+const houseMeshes = [];
+const lamps = [];
+
+function makeHouse(x, z, w, d, h, color){
+  const mat = new THREE.MeshStandardMaterial({ color, roughness:0.95, emissive:color, emissiveIntensity:0.22 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  mesh.position.set(x, h/2, z);
+  scene.add(mesh);
+  houseMeshes.push(mesh);
+  houseColliders.push({ cx:x, cz:z, hw:w/2, hd:d/2 });
+
+  // roof
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(w,d)*0.75, h*0.5, 4),
+    new THREE.MeshStandardMaterial({ color:0x14141c, roughness:1 })
+  );
+  roof.rotation.y = Math.PI/4;
+  roof.position.set(x, h + h*0.22, z);
+  scene.add(roof);
+
+  // maybe a lit window
+  if (Math.random() < 0.4){
+    const win = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9,1.1),
+      new THREE.MeshBasicMaterial({ color:0xffdf9e, transparent:true, opacity:0.85 })
+    );
+    const side = x < 0 ? 1 : -1;
+    win.position.set(x + side*(w/2+0.02), h*0.55, z + (Math.random()-0.5)*d*0.5);
+    win.rotation.y = side > 0 ? Math.PI/2 : -Math.PI/2;
+    scene.add(win);
+  }
+}
+
+const houseColors = [0x30354a, 0x3a3134, 0x2c3a37, 0x3a3348, 0x332e3d];
+const ROWS = 7, SPACING = 11, START_Z = -6;
+for (let i=0;i<ROWS;i++){
+  const z = START_Z - i*SPACING;
+  const w = 6 + Math.random()*2, d = 7 + Math.random()*2, h = 4.2 + Math.random()*1.6;
+  makeHouse(-9.5 - w/2 + 3, z, w, d, h, houseColors[i % houseColors.length]);
+  const w2 = 6 + Math.random()*2, d2 = 7 + Math.random()*2, h2 = 4.2 + Math.random()*1.6;
+  makeHouse(9.5 + w2/2 - 3, z + SPACING/2, w2, d2, h2, houseColors[(i+2) % houseColors.length]);
+}
+
+// street lamps
+function makeLamp(x,z,broken){
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,3.4,6), new THREE.MeshStandardMaterial({color:0x14161c}));
+  pole.position.set(x,1.7,z);
+  scene.add(pole);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16,8,8), new THREE.MeshBasicMaterial({color: broken?0x33322e:0xffd98a}));
+  bulb.position.set(x,3.4,z);
+  scene.add(bulb);
+  let light = null;
+  if (!broken){
+    light = new THREE.PointLight(0xffb86b, 2.4, 20, 2);
+    light.position.set(x,3.3,z);
+    scene.add(light);
+  }
+  lamps.push({ light, bulb, broken, baseIntensity: broken?0:2.4, phase: Math.random()*10 });
+}
+for (let i=0;i<ROWS;i++){
+  makeLamp(0, START_Z - i*SPACING - 3, Math.random() < 0.55);
+}
+
+/* boundary + gate */
+const WORLD = { minX:-12.6, maxX:12.6, startZ:12.6, gateZ: START_Z - ROWS*SPACING - 6 };
+
+const gateGroup = new THREE.Group();
+const gateMat = new THREE.MeshStandardMaterial({ color:0x2a2410, emissive:0x000000, roughness:0.6 });
+const postL = new THREE.Mesh(new THREE.BoxGeometry(0.5,4.5,0.5), gateMat);
+postL.position.set(-4, 2.25, WORLD.gateZ);
+const postR = postL.clone(); postR.position.x = 4;
+const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.5,0.5,0.5), gateMat);
+lintel.position.set(0, 4.4, WORLD.gateZ);
+gateGroup.add(postL, postR, lintel);
+scene.add(gateGroup);
+const gateLight = new THREE.PointLight(0x6fe3c7, 0, 16, 2);
+gateLight.position.set(0, 2.5, WORLD.gateZ);
+scene.add(gateLight);
+
+/* ---------- lore pickups ---------- */
+const pickupGeo = new THREE.SphereGeometry(0.22, 12, 12);
+const pickups = [];
+const pickupSpots = [
+  [-6.5, START_Z - 1*SPACING + 1],
+  [6.5, START_Z - 2*SPACING],
+  [-4, START_Z - 3*SPACING + 2],
+  [7, START_Z - 4*SPACING - 1],
+  [-6, START_Z - 5*SPACING],
+  [3, START_Z - 6*SPACING - 2],
+];
+pickupSpots.forEach((p, i) => {
+  const mat = new THREE.MeshBasicMaterial({ color:0x6fe3c7 });
+  const mesh = new THREE.Mesh(pickupGeo, mat);
+  mesh.position.set(p[0], 1.2, p[1]);
+  scene.add(mesh);
+  const glow = new THREE.PointLight(0x6fe3c7, 1.4, 5, 2);
+  glow.position.copy(mesh.position);
+  scene.add(glow);
+  pickups.push({ mesh, glow, collected:false, index:i, baseY:1.2 });
+});
+
+/* ---------- the masked man ---------- */
+const maskedGroup = new THREE.Group();
+const bodyMat = new THREE.MeshStandardMaterial({ color:0x101014, roughness:1 });
+const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.5,1.65,8), bodyMat);
+body.position.y = 0.95;
+const headMat = new THREE.MeshStandardMaterial({ color:0xe9e2d2, emissive:0x2a2418, emissiveIntensity:0.5, roughness:0.5 });
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.26,12,12), headMat);
+head.position.y = 1.95;
+maskedGroup.add(body, head);
+maskedGroup.position.set(0, 0, WORLD.gateZ + 12);
+maskedGroup.visible = true;
+scene.add(maskedGroup);
+
+const maskedState = { speedBase: 1.7, spotted:false, seenLastFrame:false };
+const raycaster = new THREE.Raycaster();
+
+/* ---------- audio (procedural, no external files) ---------- */
+let actx = null, ambientGain, noiseNode, heartbeatTimer = 0, footstepTimer = 0;
+function initAudio(){
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // ambient drone
+  ambientGain = actx.createGain(); ambientGain.gain.value = 0.05;
+  ambientGain.connect(actx.destination);
+  const filt = actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = 220;
+  filt.connect(ambientGain);
+  [55, 58.5].forEach(f=>{
+    const o = actx.createOscillator(); o.type='sine'; o.frequency.value=f;
+    o.connect(filt); o.start();
+  });
+  const lfo = actx.createOscillator(); lfo.frequency.value = 0.05;
+  const lfoGain = actx.createGain(); lfoGain.gain.value = 80;
+  lfo.connect(lfoGain); lfoGain.connect(filt.frequency); lfo.start();
+}
+function playTone(freq, dur, type, vol, delay=0){
+  if (!actx) return;
+  const t0 = actx.currentTime + delay;
+  const o = actx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t0);
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t0); o.stop(t0+dur+0.05);
+}
+function playChime(){ playTone(660,0.4,'sine',0.15); playTone(880,0.5,'sine',0.12,0.12); }
+function playStinger(){
+  playTone(90,0.8,'sawtooth',0.18);
+  playTone(70,1.0,'sawtooth',0.14,0.05);
+}
+function playHeartbeatThump(){
+  playTone(52,0.18,'sine',0.25);
+  playTone(46,0.22,'sine',0.2,0.16);
+}
+function playFootstep(){
+  if (!actx) return;
+  const buf = actx.createBuffer(1, actx.sampleRate*0.06, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const filt = actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = 700 + Math.random()*300;
+  const g = actx.createGain(); g.gain.value = 0.12;
+  src.connect(filt); filt.connect(g); g.connect(actx.destination);
+  src.start();
+}
+
+/* ---------- state ---------- */
+const player = { x:0, z:8 };
+let memoriesCollected = 0;
+let flashlightOn = false;
+let gameActive = false;   // world running (movement/AI advance)
+let started = false;
+let gateUnlocked = false;
+let moveState = { f:0, b:0, l:0, r:0 };
+
+const dom = {
+  title: document.getElementById('title-screen'),
+  hud: document.getElementById('hud'),
+  lockHint: document.getElementById('lock-hint'),
+  lore: document.getElementById('lore-overlay'),
+  loreTag: document.getElementById('lore-tag'),
+  loreBody: document.getElementById('lore-body'),
+  loreContinue: document.getElementById('lore-continue'),
+  endingChoice: document.getElementById('ending-choice'),
+  endScreen: document.getElementById('end-screen'),
+  endName: document.getElementById('end-name'),
+  endBody: document.getElementById('end-body'),
+  compList: document.getElementById('comp-list'),
+  jumpscare: document.getElementById('jumpscare'),
+  pauseMenu: document.getElementById('pause-menu'),
+  memCount: document.getElementById('mem-count'),
+  flStatus: document.getElementById('fl-status'),
+  toast: document.getElementById('toast'),
+};
+
+function showToast(msg){
+  dom.toast.textContent = msg;
+  dom.toast.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>dom.toast.classList.remove('show'), 2600);
+}
+
+/* ---------- collision ---------- */
+const PLAYER_R = 0.4;
+function collidesAt(x, z){
+  if (x < WORLD.minX || x > WORLD.maxX) return true;
+  if (z > WORLD.startZ) return true;
+  if (z < WORLD.gateZ + 1.2 && !(gateUnlocked)) return true;
+  if (z < WORLD.gateZ - 3) return true;
+  for (const h of houseColliders){
+    if (Math.abs(x-h.cx) < h.hw+PLAYER_R && Math.abs(z-h.cz) < h.hd+PLAYER_R) return true;
+  }
+  return false;
+}
+
+/* ---------- input ---------- */
+const keys = {};
+window.addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if (e.code==='KeyF' && gameActive) toggleFlashlight();
+  if (e.code==='Space' && !dom.lore.classList.contains('hidden')) closeLore();
+  if (e.code==='Escape'){ /* browser handles pointer unlock */ }
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+function toggleFlashlight(){
+  flashlightOn = !flashlightOn;
+  flashlight.intensity = flashlightOn ? 5 : 0;
+  dom.flStatus.textContent = 'FLASHLIGHT: ' + (flashlightOn?'ON [F]':'OFF [F]');
+}
+
+/* ---------- flow control ---------- */
+document.getElementById('start-btn').addEventListener('click', () => {
+  initAudio();
+  dom.title.classList.add('hidden');
+  dom.hud.classList.add('active');
+  started = true;
+  requestLock();
+});
+document.getElementById('lore-continue').addEventListener('click', closeLore);
+document.getElementById('choice-leave').addEventListener('click', () => resolveEnding('escape'));
+document.getElementById('choice-stay').addEventListener('click', () => resolveEnding('stay'));
+document.getElementById('restart-btn').addEventListener('click', () => location.reload());
+document.getElementById('resume-btn').addEventListener('click', requestLock);
+document.getElementById('quit-btn').addEventListener('click', () => location.reload());
+dom.lockHint.addEventListener('click', requestLock);
+
+function requestLock(){
+  dom.pauseMenu.classList.add('hidden');
+  dom.lockHint.classList.remove('active');
+  controls.lock();
+}
+
+controls.addEventListener('lock', () => { gameActive = started; dom.lockHint.classList.remove('active'); });
+controls.addEventListener('unlock', () => {
+  gameActive = false;
+  const modalShowing = !dom.endScreen.classList.contains('hidden')
+    || !dom.lore.classList.contains('hidden')
+    || !dom.endingChoice.classList.contains('hidden')
+    || !dom.jumpscare.classList.contains('hidden');
+  if (started && !modalShowing){
+    dom.pauseMenu.classList.remove('hidden');
+  }
+});
+
+function closeLore(){
+  dom.lore.classList.add('hidden');
+  if (started) requestLock();
+}
+
+function openLore(i){
+  gameActive = false;
+  controls.unlock();
+  const entry = LORE[i];
+  dom.loreTag.textContent = entry.tag;
+  dom.loreBody.textContent = entry.body;
+  dom.lore.classList.remove('hidden');
+  playChime();
+}
+
+function triggerGateChoice(){
+  gameActive = false;
+  controls.unlock();
+  dom.endingChoice.classList.remove('hidden');
+}
+
+function resolveEnding(key){
+  dom.endingChoice.classList.add('hidden');
+  showEnding(key);
+}
+
+function triggerCapture(){
+  gameActive = false;
+  controls.unlock();
+  playStinger();
+  dom.jumpscare.classList.remove('hidden');
+  setTimeout(()=>{
+    dom.jumpscare.classList.add('hidden');
+    showEnding('captured');
+  }, 900);
+}
+
+function showEnding(key){
+  markEndingSeen(key);
+  const e = ENDING_TEXT[key];
+  dom.endName.textContent = e.name;
+  dom.endBody.textContent = e.body;
+
+  const seen = getSeenEndings();
+  const implemented = Object.keys(ENDING_TEXT).map(k=>({key:k, label:ENDING_TEXT[k].name}));
+  let html = '';
+  implemented.forEach(item=>{
+    const got = seen.includes(item.key);
+    html += `<div class="comp-item ${got?'unlocked':''}"><span class="k">${got?'✓':'—'}</span> ${item.label}</div>`;
+  });
+  LOCKED_ENDINGS.forEach(item=>{
+    html += `<div class="comp-item"><span class="k">—</span> ${item.label} <span style="opacity:.6">(not yet playable)</span></div>`;
+  });
+  dom.compList.innerHTML = html;
+  dom.endScreen.classList.remove('hidden');
+}
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock();
+const fwd = new THREE.Vector3();
+
+function updateMovement(delta){
+  const speed = 4.2 * delta;
+  let dx=0, dz=0;
+  if (keys['KeyW']) dz += 1;
+  if (keys['KeyS']) dz -= 1;
+  if (keys['KeyA']) dx -= 1;
+  if (keys['KeyD']) dx += 1;
+  const len = Math.hypot(dx,dz) || 1;
+
+  const prev = camera.position.clone();
+  controls.moveForward((dz/len) * speed);
+  if (collidesAt(camera.position.x, camera.position.z)){
+    camera.position.x = prev.x; camera.position.z = prev.z;
+  }
+  const prev2 = camera.position.clone();
+  controls.moveRight((dx/len) * speed);
+  if (collidesAt(camera.position.x, camera.position.z)){
+    camera.position.x = prev2.x; camera.position.z = prev2.z;
+  }
+  camera.position.y = EYE_HEIGHT;
+  player.x = camera.position.x; player.z = camera.position.z;
+
+  const moving = (dx!==0||dz!==0);
+  if (moving){
+    footstepTimer -= delta;
+    if (footstepTimer <= 0){ playFootstep(); footstepTimer = 0.42; }
+  }
+}
+
+function updatePickups(){
+  const t = clock.elapsedTime;
+  pickups.forEach(p=>{
+    if (p.collected) return;
+    p.mesh.position.y = p.baseY + Math.sin(t*1.6 + p.index) * 0.12;
+    p.mesh.rotation.y += 0.02;
+    const dx = p.mesh.position.x - player.x, dz = p.mesh.position.z - player.z;
+    if (Math.hypot(dx,dz) < 1.3){
+      p.collected = true;
+      scene.remove(p.mesh); scene.remove(p.glow);
+      memoriesCollected++;
+      dom.memCount.textContent = memoriesCollected;
+      if (memoriesCollected >= LORE.length){
+        gateUnlocked = true;
+        gateMat.emissive = new THREE.Color(0x2fae8f);
+        gateMat.emissiveIntensity = 0.6;
+        gateLight.intensity = 2.2;
+        showToast('The gate is open.');
+      }
+      openLore(p.index);
+    }
+  });
+}
+
+function updateLamps(){
+  const t = clock.elapsedTime;
+  lamps.forEach(l=>{
+    if (l.broken || !l.light) return;
+    const flicker = 0.85 + Math.sin(t*3 + l.phase)*0.1 + (Math.random()<0.02 ? -0.6 : 0);
+    l.light.intensity = Math.max(0.15, l.baseIntensity * flicker);
+  });
+}
+
+function canSeeMasked(){
+  if (!maskedGroup.visible) return false;
+  const toEnemy = new THREE.Vector3().subVectors(head.getWorldPosition(new THREE.Vector3()), camera.position);
+  const dist = toEnemy.length();
+  if (dist > 34) return false;
+  toEnemy.normalize();
+  camera.getWorldDirection(fwd);
+  const dot = fwd.dot(toEnemy);
+  if (dot < 0.62) return false; // outside ~76 deg cone
+  raycaster.set(camera.position, toEnemy);
+  raycaster.far = dist - 0.3;
+  const hits = raycaster.intersectObjects(houseMeshes, false);
+  if (hits.length > 0) return false; // occluded by a building
+  return true;
+}
+
+function updateMaskedMan(delta){
+  const seen = canSeeMasked();
+  if (seen && !maskedState.spotted){
+    maskedState.spotted = true;
+    playStinger();
+  }
+  if (!seen){
+    const toPlayer = new THREE.Vector3(player.x - maskedGroup.position.x, 0, player.z - maskedGroup.position.z);
+    const dist = toPlayer.length();
+    if (dist > 0.05){
+      toPlayer.normalize();
+      const speed = maskedState.speedBase + memoriesCollected*0.28;
+      maskedGroup.position.x += toPlayer.x * speed * delta;
+      maskedGroup.position.z += toPlayer.z * speed * delta;
+    }
+  }
+  head.position.y = 1.95 + Math.sin(clock.elapsedTime*2)*0.02;
+
+  const dToPlayer = Math.hypot(maskedGroup.position.x-player.x, maskedGroup.position.z-player.z);
+  if (dToPlayer < 1.15){
+    triggerCapture();
+    return;
+  }
+
+  // proximity heartbeat
+  if (dToPlayer < 26){
+    heartbeatTimer -= delta;
+    if (heartbeatTimer <= 0){
+      playHeartbeatThump();
+      heartbeatTimer = Math.max(0.28, (dToPlayer/26) * 1.1);
+    }
+  }
+}
+
+function updateGate(){
+  const d = Math.hypot(player.x-0, player.z-WORLD.gateZ);
+  if (d < 3.4){
+    if (gateUnlocked) triggerGateChoice();
+    else showToast('The gate is sealed. I need to remember more.');
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.08);
+  if (gameActive){
+    updateMovement(delta);
+    updatePickups();
+    updateMaskedMan(delta);
+    updateGate();
+  }
+  updateLamps();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
